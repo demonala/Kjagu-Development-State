@@ -19,14 +19,16 @@ from datetime import datetime
 class REReport:
     """Reverse Engineering analysis report"""
     file_path: str
-    file_hash_md5: str
-    file_hash_sha256: str
-    file_size: int
-    entropy: float
-    file_type: str
-    is_pe: bool
-    is_dll: bool
-    is_packed: bool
+    # analyze_file() fills these in after construction; they need
+    # defaults or REReport(file_path=...) raises TypeError every time.
+    file_hash_md5: str = ""
+    file_hash_sha256: str = ""
+    file_size: int = 0
+    entropy: float = 0.0
+    file_type: str = "unknown"
+    is_pe: bool = False
+    is_dll: bool = False
+    is_packed: bool = False
     imported_dlls: List[str] = field(default_factory=list)
     imported_functions: List[str] = field(default_factory=list)
     suspicious_strings: List[str] = field(default_factory=list)
