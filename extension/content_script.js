@@ -6,6 +6,12 @@
   'use strict';
 
   const PLATFORM = detectPlatform();
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
   let kjaguActive = false;
   let kjaguPanel = null;
 
@@ -209,13 +215,13 @@
     div.className = 'kjagu-approval';
     div.id = 'approval_' + data.action_id;
     div.innerHTML = `
-      <div class="risk-${data.risk_level}">[${data.risk_level}] ${data.action_type}</div>
-      <div style="margin:4px 0;color:#ccc;">${data.description}</div>
-      <div style="font-size:10px;color:#888;">Target: ${data.target}</div>
-      <div style="font-size:10px;color:#66aaff;margin:4px 0;">AI: ${data.ai_recommendation.substring(0, 120)}...</div>
+      <div class="risk-${escapeHtml(data.risk_level)}">[${escapeHtml(data.risk_level)}] ${escapeHtml(data.action_type)}</div>
+      <div style="margin:4px 0;color:#ccc;">${escapeHtml(data.description)}</div>
+      <div style="font-size:10px;color:#888;">Target: ${escapeHtml(data.target)}</div>
+      <div style="font-size:10px;color:#66aaff;margin:4px 0;">AI: ${escapeHtml((data.ai_recommendation || '').substring(0, 120))}...</div>
       <div class="kjagu-approval-buttons">
-        <button class="kjagu-approve" data-id="${data.action_id}">[TERMINATE]</button>
-        <button class="kjagu-deny" data-id="${data.action_id}">[IGNORE]</button>
+        <button class="kjagu-approve" data-id="${escapeHtml(data.action_id)}">[TERMINATE]</button>
+        <button class="kjagu-deny" data-id="${escapeHtml(data.action_id)}">[IGNORE]</button>
       </div>
     `;
 
@@ -252,7 +258,7 @@
     const risk = data.risk_score || 0;
     const color = risk > 0.7 ? '#ff4444' : risk > 0.4 ? '#ffaa44' : '#66ff66';
     const fileName = (data.file_path || '').split(/[/\\\\]/).pop();
-    div.innerHTML = `<span style="color:${color}">[RE] ${fileName} -- Risk: ${(risk*100).toFixed(0)}%</span>`;
+    div.innerHTML = `<span style="color:${color}">[RE] ${escapeHtml(fileName)} -- Risk: ${(risk*100).toFixed(0)}%</span>`;
     out.appendChild(div);
     out.scrollTop = out.scrollHeight;
   }
