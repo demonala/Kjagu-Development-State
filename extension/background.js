@@ -6,6 +6,7 @@ let port = null;
 let isConnected = false;
 let scanStatus = 'idle';
 let pendingApprovals = [];
+let evidenceCount = 0;
 
 // Connect to native host
 function connectHost() {
@@ -52,6 +53,16 @@ function sendToHost(msg) {
 
 function handleHostMessage(msg) {
   console.log('[KJAGU] Host msg:', msg.type, msg);
+
+  // The bridge wraps async events as {type:'event', event:'scan_complete',
+  // data:{...}}. Unwrap so the cases below actually fire (previously
+  // scan_complete / approval_required never matched and the UI hung).
+  if (msg.type === 'event' && msg.event) {
+    msg = { ...msg, type: msg.event };
+  }
+  if (msg.data && typeof msg.data.evidence_count === 'number') {
+    evidenceCount = msg.data.evidence_count;
+  }
 
   switch (msg.type) {
     case 'pong':
@@ -133,7 +144,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     sendResponse({
       connected: isConnected,
       scanStatus: scanStatus,
-      pendingApprovals: pendingApprovals
+      pendingApprovals: pendingApprovals,
+      // popup.js reads these snake_case fields
+      pending_approvals: pendingApprovals.length,
+      evidence_count: evidenceCount
     });
     return true;
   }
