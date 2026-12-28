@@ -61,7 +61,7 @@ BY ACCEPTING, YOU ACKNOWLEDGE:
 
     def __init__(self):
         self.policy_file = Path.home() / ".kjagu" / "policy_accepted.json"
-        self.policy_file.parent.mkdir(exist_ok=True)
+        self.policy_file.parent.mkdir(parents=True, exist_ok=True)
         self._accepted = False
         self._load_status()
 
@@ -89,7 +89,7 @@ BY ACCEPTING, YOU ACKNOWLEDGE:
         record = {
             "accepted": True,
             "timestamp": datetime.now().isoformat(),
-            "user": os.getlogin() if hasattr(os, 'getlogin') else "unknown",
+            "user": os.environ.get("USERNAME") or os.environ.get("USER") or "unknown",
             "machine": os.environ.get('COMPUTERNAME', 'unknown'),
             "version": "4.0-ridit"
         }
