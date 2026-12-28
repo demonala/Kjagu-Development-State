@@ -2,6 +2,7 @@
 # KJAGU Linux Launcher
 
 set -e
+cd "$(dirname "$0")"
 
 echo ""
 echo "  ========================================================================"
@@ -17,9 +18,9 @@ if ! command -v python3 &> /dev/null; then
     exit 1
 fi
 
-if ! python3 -c "import psutil" &> /dev/null; then
+if ! python3 -c "import psutil, cryptography" &> /dev/null; then
     echo "  [*] First run detected. Installing dependencies..."
-    pip3 install -r requirements.txt || pip install -r requirements.txt
+    python3 -m pip install -r requirements.txt
 fi
 
 python3 kjagu_core.py "$@"
