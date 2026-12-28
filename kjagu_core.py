@@ -56,20 +56,27 @@ except ImportError:
     hashes = None
     default_backend = None
 
-# Platform-specific Process/Windows API
-if sys.platform == 'win32':
-    import winreg
-    import win32api
-    import win32con
-    import win32process
-    import win32security
+# Optional dependencies: --help and quarantine listing must work even
+# before `pip install -r requirements.txt` has been run.
+try:
     import psutil
+except ImportError:
+    psutil = None
+
+winreg = win32api = win32con = win32process = win32security = wmi = None
+if sys.platform == 'win32':
+    try:
+        import winreg
+        import win32api
+        import win32con
+        import win32process
+        import win32security
+    except ImportError:
+        winreg = win32api = win32con = win32process = win32security = None
     try:
         import wmi
     except ImportError:
         wmi = None
-else:
-    import psutil
 
 # Logging Configuration
 logging.basicConfig(
@@ -110,6 +117,7 @@ class CLIStyle:
 class KjaguConfig:
     """Kjagu scanner settings and policy parameters"""
     enable_aggressive_mode: bool = False
+    dry_run: bool = True  # report-only until --aggressive is given
     user_context: str = ""
     evidence_limit: int = 60
     consensus_threshold: float = 0.70
@@ -315,13 +323,19 @@ class KjaguCryptoVault:
             except Exception:
                 pass
         components.append(str(Path.home().absolute()))
-        components.append(os.getlogin() if hasattr(os, 'getlogin') else "user")
+        try:
+            components.append(os.getlogin())
+        except OSError:
+            components.append(os.environ.get("USERNAME") or os.environ.get("USER") or "user")
         return hashlib.sha256("|".join(components).encode()).digest()[:16]
 
     def _derive_password(self) -> str:
-        if self.key_file.exists():
-            return ""
-        return base64.urlsafe_b64encode(os.urandom(32)).decode()
+        # Must be reproducible on the same machine/user, otherwise a vault
+        # created in one run can never be unlocked in the next. (The old
+        # code generated a random password, discarded it, and then tried
+        # an empty password on restart.) This is obfuscation-grade
+        # hardware binding, not a substitute for a user passphrase.
+        return hashlib.sha256(b"kjagu-vault:" + self.hw_fingerprint).hexdigest()
 
     def _load_or_generate_key(self) -> bytes:
         if not HAS_CRYPTO:
@@ -411,7 +425,11 @@ class KjaguCryptoVault:
             with open(path, 'r+b') as f:
                 for _ in range(passes):
                     f.seek(0)
-                    f.write(os.urandom(min(size, 1024 * 1024)))
+                    remaining = size
+                    while remaining > 0:
+                        chunk = min(remaining, 1024 * 1024)
+                        f.write(os.urandom(chunk))
+                        remaining -= chunk
                     f.flush()
                     os.fsync(f.fileno())
             temp_name = path.parent / os.urandom(16).hex()
@@ -449,6 +467,8 @@ class ReconAgent:
 
     def collect_all(self, quick: bool = False) -> List[Evidence]:
         self.evidence = []
+        if psutil is None:
+            raise RuntimeError('psutil is required for scanning: pip install -r requirements.txt')
         collectors = [
             ("processes", self._collect_processes),
             ("network", self._collect_network),
@@ -536,7 +556,7 @@ class ReconAgent:
             pass
 
     def _collect_memory_regions(self):
-        if sys.platform != 'win32':
+        if sys.platform != 'win32' or win32api is None or win32con is None:
             return
 
         for proc in psutil.process_iter(['pid', 'name']):
@@ -565,7 +585,10 @@ class ReconAgent:
                                 mbi.Protect == win32con.PAGE_EXECUTE_READWRITE):
                             rwx_count += 1
 
-                        address = (mbi.BaseAddress or 0) + mbi.RegionSize
+                        next_address = (mbi.BaseAddress or 0) + mbi.RegionSize
+                        if next_address <= address:
+                            break
+                        address = next_address
 
                     win32api.CloseHandle(handle)
 
@@ -582,7 +605,7 @@ class ReconAgent:
                 continue
 
     def _collect_registry(self):
-        if sys.platform != 'win32':
+        if sys.platform != 'win32' or winreg is None:
             return
         keys = [
             (winreg.HKEY_CURRENT_USER, r"Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
@@ -668,7 +691,7 @@ class ReconAgent:
         browser_names = ['chrome.exe', 'firefox.exe', 'msedge.exe', 'brave.exe']
         for proc in psutil.process_iter(['pid', 'name']):
             try:
-                if proc.info['name'].lower() not in browser_names:
+                if (proc.info['name'] or '').lower() not in browser_names:
                     continue
                 for dll in proc.memory_maps():
                     dll_path = dll.path.lower()
@@ -986,6 +1009,12 @@ class ActorAgent:
         }
 
         for report in reports:
+            if self.config.dry_run and not self.config.enable_aggressive_mode:
+                # Safe default: report only. Never terminate, suspend, or
+                # quarantine without an explicit --aggressive opt-in.
+                report.action_taken = "PENDING_APPROVAL"
+                results["investigated"].append(report.target_name)
+                continue
             if report.recommended_action == "TERMINATE":
                 if self.config.enable_aggressive_mode:
                     success = self._terminate_process(report.target_pid, report.target_name)
@@ -1019,7 +1048,7 @@ class ActorAgent:
         return results
 
     def _terminate_process(self, pid: int, name: str) -> bool:
-        if pid <= 0:
+        if pid <= 0 or psutil is None:
             return False
         try:
             proc = psutil.Process(pid)
@@ -1033,6 +1062,8 @@ class ActorAgent:
             return False
 
     def _quarantine_process(self, pid: int, name: str) -> bool:
+        if psutil is None:
+            return False
         try:
             proc = psutil.Process(pid)
             proc.suspend()
@@ -1050,7 +1081,7 @@ class KjaguMain:
 
     def __init__(self, config: Optional[KjaguConfig] = None):
         self.config = config or KjaguConfig.load()
-        self.vault = KjaguCryptoVault() if HAS_CRYPTO else None
+        self.vault = None  # created lazily only for explicit /vault use
         self.quarantine = KjaguQuarantineVault()
 
         self.recon = ReconAgent()
@@ -1140,6 +1171,7 @@ class KjaguMain:
         }
         path = Path(custom_path) if custom_path else (Path.home() / "kjagu_report.json")
         try:
+            path.parent.mkdir(parents=True, exist_ok=True)
             with open(path, 'w', encoding='utf-8') as f:
                 json.dump(report, f, indent=2)
         except Exception as e:
@@ -1268,12 +1300,17 @@ Examples:
     parser.add_argument("--quarantine-list", action="store_true", help="List quarantined files")
     parser.add_argument("--restore", metavar="ID", help="Restore quarantined item by ID")
     parser.add_argument("--json", metavar="PATH", help="Export report to custom JSON path")
+    parser.add_argument("--dry-run", action="store_true", help="Report only; never terminate, suspend, or quarantine (this is the default)")
 
     args = parser.parse_args()
 
     config = KjaguConfig.load()
     if args.aggressive:
         config.enable_aggressive_mode = True
+        config.dry_run = False
+    if args.dry_run:
+        config.enable_aggressive_mode = False
+        config.dry_run = True
 
     # Standalone flag execution
     if args.quarantine_list:
