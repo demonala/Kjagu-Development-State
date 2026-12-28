@@ -5,7 +5,10 @@ Deep system evidence collection — processes, memory, network, registry, files.
 
 import os
 import sys
-import psutil
+try:
+    import psutil
+except ImportError:
+    psutil = None
 import struct
 import ctypes
 import subprocess
@@ -82,6 +85,9 @@ class ReconModule:
     def collect_all(self) -> List[Evidence]:
         """Run full evidence collection"""
         self.evidence = []
+        if psutil is None:
+            self._add("error", "dependency", {"error": "psutil not installed: pip install -r requirements.txt"})
+            return self.evidence
 
         collectors = [
             ("processes", self._collect_processes),
@@ -290,7 +296,7 @@ class ReconModule:
         browser_names = ['chrome.exe', 'firefox.exe', 'msedge.exe', 'brave.exe']
         for proc in psutil.process_iter(['pid', 'name']):
             try:
-                if proc.info['name'].lower() not in browser_names:
+                if (proc.info['name'] or '').lower() not in browser_names:
                     continue
                 for dll in proc.memory_maps():
                     dll_path = dll.path.lower()
@@ -342,7 +348,10 @@ class ReconModule:
                         mbi.Protect == win32con.PAGE_EXECUTE_READWRITE):
                         rwx_count += 1
 
-                    address = mbi.BaseAddress + mbi.RegionSize
+                    next_address = (mbi.BaseAddress or 0) + mbi.RegionSize
+                    if next_address <= address:
+                        break
+                    address = next_address
 
                 win32api.CloseHandle(handle)
 
