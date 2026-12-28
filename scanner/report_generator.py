@@ -15,7 +15,7 @@ class ReportGenerator:
 
     def __init__(self):
         self.reports_dir = Path.home() / "Desktop" / "KjaguReports"
-        self.reports_dir.mkdir(exist_ok=True)
+        self.reports_dir.mkdir(parents=True, exist_ok=True)
 
     def generate_full_report(self, scan_id: str, evidence: List[dict], 
                              re_reports: List[dict], kernel_findings: List[dict],
@@ -30,7 +30,7 @@ class ReportGenerator:
                 "scan_id": scan_id,
                 "timestamp": datetime.now().isoformat(),
                 "hostname": os.environ.get('COMPUTERNAME', 'unknown'),
-                "username": os.getlogin() if hasattr(os, 'getlogin') else 'unknown',
+                "username": os.environ.get("USERNAME") or os.environ.get("USER") or "unknown",
                 "platform": os.name,
             },
             "scan_summary": scan_metadata,
