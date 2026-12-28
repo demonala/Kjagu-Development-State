@@ -13,12 +13,20 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 
-from policy_manager import PolicyManager
-from approval_system import ApprovalSystem, ActionType
-from recon_module import ReconModule
-from reverse_engineer import ReverseEngineer
-from kernel_access import KernelAccess
-from report_generator import ReportGenerator
+try:  # package import: python -m scanner.kjagu_engine / from scanner import ...
+    from .policy_manager import PolicyManager
+    from .approval_system import ApprovalSystem, ActionType
+    from .recon_module import ReconModule
+    from .reverse_engineer import ReverseEngineer
+    from .kernel_access import KernelAccess
+    from .report_generator import ReportGenerator
+except ImportError:  # bridge puts scanner/ itself on sys.path
+    from policy_manager import PolicyManager
+    from approval_system import ApprovalSystem, ActionType
+    from recon_module import ReconModule
+    from reverse_engineer import ReverseEngineer
+    from kernel_access import KernelAccess
+    from report_generator import ReportGenerator
 
 
 class KjaguEngine:
@@ -296,7 +304,11 @@ class KjaguEngine:
             with open(p, 'r+b') as f:
                 for _ in range(3):
                     f.seek(0)
-                    f.write(os.urandom(min(size, 1024*1024)))
+                    remaining = size
+                    while remaining > 0:
+                        chunk = min(remaining, 1024 * 1024)
+                        f.write(os.urandom(chunk))
+                        remaining -= chunk
                     f.flush()
 
             # Rename and delete
@@ -322,57 +334,20 @@ class KjaguEngine:
             return {"error": str(e)}
 
     def encrypt_cookies(self) -> dict:
-        """Encrypt browser cookies"""
-        from cryptography.fernet import Fernet
-        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-        from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-        from cryptography.hazmat.primitives import hashes
-        from cryptography.hazmat.backends import default_backend
-        import base64
+        """Refuse the old bridge cookie-encryption path.
 
-        results = {}
-        vault_dir = Path.home() / ".kjagu_vault"
-        vault_dir.mkdir(exist_ok=True)
-
-        # Generate key
-        key = AESGCM.generate_key(bit_length=256)
-
-        browsers = {
-            "chrome": Path.home() / "AppData" / "Local" / "Google" / "Chrome" / "User Data" / "Default" / "Cookies",
-            "edge": Path.home() / "AppData" / "Local" / "Microsoft" / "Edge" / "User Data" / "Default" / "Cookies",
-            "brave": Path.home() / "AppData" / "Local" / "BraveSoftware" / "Brave-Browser" / "User Data" / "Default" / "Cookies",
+        The previous implementation generated a fresh AES key, never
+        stored it anywhere, encrypted the cookie databases, and then
+        securely deleted the originals -- making the vault permanently
+        undecryptable and destroying the user's sessions. Until a
+        recoverable key store + restore path exists here, fail closed
+        and touch nothing. Use kjagu_core.py --vault instead.
+        """
+        return {
+            "error": "encrypt_cookies via the bridge is disabled: it could "
+                     "not store its key and would destroy the originals. "
+                     "No files were touched. Use: python kjagu_core.py --vault"
         }
-
-        for name, path in browsers.items():
-            if not path.exists():
-                continue
-            try:
-                with open(path, 'rb') as f:
-                    plaintext = f.read()
-
-                nonce = os.urandom(12)
-                aesgcm = AESGCM(key)
-                ciphertext = aesgcm.encrypt(nonce, plaintext, name.encode())
-
-                vault_path = vault_dir / f"{name}_cookies.kvault"
-                with open(vault_path, 'wb') as f:
-                    f.write(nonce + ciphertext)
-
-                # Secure delete original
-                size = path.stat().st_size
-                with open(path, 'r+b') as f:
-                    for _ in range(3):
-                        f.seek(0)
-                        f.write(os.urandom(min(size, 1024*1024)))
-                temp = path.parent / os.urandom(16).hex()
-                path.rename(temp)
-                temp.unlink()
-
-                results[name] = str(vault_path)
-            except Exception as e:
-                results[name] = f"ERROR: {e}"
-
-        return results
 
     def _emit(self, event_type: str, data: dict):
         """Send event to bridge/extension"""
