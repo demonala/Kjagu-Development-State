@@ -27,24 +27,42 @@ class NativeMessagingBridge:
         self.engine = KjaguEngine(self)
         self.running = True
         self.message_id = 0
+        self._send_lock = threading.Lock()
+
+    def _read_exactly(self, count):
+        chunks = []
+        remaining = count
+        while remaining > 0:
+            chunk = sys.stdin.buffer.read(remaining)
+            if not chunk:
+                return None
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b''.join(chunks)
 
     def read_message(self):
         """Read a message from Chrome (stdin)"""
-        raw_length = sys.stdin.buffer.read(4)
+        raw_length = self._read_exactly(4)
         if not raw_length:
             return None
         length = struct.unpack('=I', raw_length)[0]
         if length > 10_000_000:  # Sanity check
             return None
-        message = sys.stdin.buffer.read(length).decode('utf-8')
-        return json.loads(message)
+        raw = self._read_exactly(length)
+        if raw is None:
+            return None
+        message = json.loads(raw.decode('utf-8'))
+        return message if isinstance(message, dict) else None
 
     def send_message(self, msg):
         """Send a message to Chrome (stdout)"""
         encoded = json.dumps(msg).encode('utf-8')
-        sys.stdout.buffer.write(struct.pack('=I', len(encoded)))
-        sys.stdout.buffer.write(encoded)
-        sys.stdout.buffer.flush()
+        # Scan/approval events are emitted from worker threads; without a
+        # lock two frames can interleave and corrupt the protocol stream.
+        with self._send_lock:
+            sys.stdout.buffer.write(struct.pack('=I', len(encoded)))
+            sys.stdout.buffer.write(encoded)
+            sys.stdout.buffer.flush()
 
     def run(self):
         """Main loop"""
