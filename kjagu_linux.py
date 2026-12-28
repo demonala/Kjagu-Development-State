@@ -12,7 +12,9 @@ import subprocess
 import hashlib
 from pathlib import Path
 from typing import List, Dict, Optional
+import argparse
 import ctypes
+from datetime import datetime
 from ctypes import cdll, CDLL, c_void_p, c_char_p, c_int, c_ulong, c_size_t, Structure, POINTER
 
 class LinuxKernelScanner:
@@ -343,13 +345,19 @@ class LinuxKernelScanner:
             "target": target,
             "description": description,
             "details": details,
-            "timestamp": subprocess.check_output(['date', '+%Y-%m-%d %H:%M:%S']).decode().strip()
+            "timestamp": datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         })
         print(f"[!] [{severity}] {threat_type}: {description}")
 
 
 def main():
     """Linux entry point"""
+    parser = argparse.ArgumentParser(
+        description="KJAGU Linux kernel/rootkit indicator scanner (read-only checks)")
+    parser.parse_args()  # --help exits here instead of starting a scan
+    if sys.platform != 'linux':
+        print("[!] kjagu_linux.py only runs on Linux.")
+        return None
     print("""
     ╔═══════════════════════════════════════════════════════════════╗
     ║           KJAGU LINUX KERNEL SCANNER v1.0                   ║
@@ -357,7 +365,7 @@ def main():
     ╚═══════════════════════════════════════════════════════════════╝
     """)
     
-    if os.geteuid() != 0:
+    if hasattr(os, 'geteuid') and os.geteuid() != 0:
         print("[!] WARNING: Not running as root. Deep kernel scan limited.")
         print("[!] Run with sudo for full syscall table verification.\n")
     
