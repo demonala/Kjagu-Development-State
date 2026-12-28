@@ -1,236 +1,201 @@
 <div align="center">
 
-  <img src="assets/kjagu_animated_shield.gif" alt="KJAGU // Defensive Threat Hunter Shield" width="640" />
+  <img src="assets/kjagu_animated_shield.gif" alt="KJAGU shield" width="640" />
 
   <br/><br/>
 
-  <a href="https://github.com/demonala/Kjagu-Development-State"><img src="https://img.shields.io/badge/license-MIT-00FF73?style=flat-square&labelColor=060907" alt="License" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-00FF73?style=flat-square&labelColor=060907" alt="Platform" />
-  <img src="https://img.shields.io/badge/python-3.10%2B-00FF73?style=flat-square&labelColor=060907" alt="Python" />
-  <img src="https://img.shields.io/badge/architecture-Zero--API%20%7C%20Local-00FF73?style=flat-square&labelColor=060907" alt="Architecture" />
-  <a href="https://github.com/demonala"><img src="https://img.shields.io/badge/org-Absolute%20Immortal%20Inc.-FFC000?style=flat-square&labelColor=060907" alt="Research" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-00FF73?style=flat-square&labelColor=060907" alt="License: MIT" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-00FF73?style=flat-square&labelColor=060907" alt="Platform: Windows and Linux" />
+  <img src="https://img.shields.io/badge/python-3.10%2B-00FF73?style=flat-square&labelColor=060907" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/status-development%20prototype-FFC000?style=flat-square&labelColor=060907" alt="Status: development prototype" />
 
 </div>
 
-<br/>
+# KJAGU — Defensive Endpoint Threat Hunter
 
-```
-  _  ______   _    ____ _   _ 
- | |/ /___ \ / \  / ___| | | |
- | ' /  __) / _ \| |  _| | | |
- | . \ / __/ ___ \ |_| | |_| |
- |_|\_\_____/_/   \_\____|\___/ 
- DEFENSIVE ENDPOINT THREAT HUNTER
- Version 4.0 -- Absolute Immortal Inc.
-```
+Kjagu is a **development-stage, defensive** endpoint auditing tool. It collects
+local telemetry (processes, network connections, persistence locations, browser
+extensions, loaded DLLs, and — on Windows — executable/writable memory regions),
+scores it with local heuristics, and writes a JSON report. It is aimed at
+spotting infostealer-like behaviour on a machine you own or administer.
 
-Kjagu is a hybrid defensive endpoint security system and anti-spyware suite designed to audit, triage, and neutralize infostealers, memory injections, unauthorized browser surveillance, and persistence hooks.
+It is **not** a production antivirus/EDR, and heuristic findings are leads to
+investigate, not proof of infection. Expect false positives (game anti-cheat,
+overlays, debuggers, and legitimate updaters can look suspicious to simple
+rules).
 
-Built around a **Zero-API-Key philosophy**: **100% free, requiring zero paid external LLM API tokens**. Kjagu offers two complementary operational modes:
-1. **Standalone Claude-Style CLI Shell:** Zero-overhead, 100% local heuristic correlation engine running entirely inside your terminal.
-2. **Browser Shield Extension & Native Messaging Bridge:** Manifest V3 browser extension and IPC bridge integrating free browser-based AI analysis (DeepSeek / Kimi chat) without API keys.
+**Safe by default:** scans are report-only (dry-run). Kjagu does not terminate
+processes, suspend them, or quarantine files unless you explicitly pass
+`--aggressive`. There is no cloud component and no API key is required for the
+CLI scanner.
 
----
+## Components and versions
 
-## Architecture Overview
+The pieces version independently; there is no single "Kjagu 4.0" release yet.
 
-```
-+-----------------------------------------------------------------------------------+
-|                                 KJAGU ECOSYSTEM                                   |
-+-----------------------------------------------------------------------------------+
-|                                                                                   |
-|  [MODE 1: STANDALONE CLI ENGINE]                  [MODE 2: BROWSER SHIELD & BRIDGE]  |
-|                                                                                   |
-|  +-----------------------------+                  +----------------------------+  |
-|  |       kjagu_core.py         |                  |    Manifest V3 Extension   |  |
-|  |  * Claude-Style Terminal UI |                  |  * Chrome / Brave / Edge   |  |
-|  |  * Local Heuristic Matrix   |                  |  * Injected Chat HUD       |  |
-|  |  * Zero Cloud / Zero Keys   |                  |  * Cookie & Storage Shield |  |
-|  +-----------------------------+                  +----------------------------+  |
-|                 |                                                |                |
-|                 v                                                v                |
-|  +-----------------------------+                  +----------------------------+  |
-|  |     Endpoint Subsystems     |                  |   Native Messaging Bridge  |  |
-|  |  * Process Memory Auditing  |                  |  * com.kjagu.ridit         |  |
-|  |  * C2 Socket Correlation    |                  |  * kjagu_bridge.py / .bat  |  |
-|  |  * Registry Persistence     |                  +----------------------------+  |
-|  |  * Safe Quarantine Vault    |                                 |                |
-|  +-----------------------------+                                 v                |
-|                                                   +----------------------------+  |
-|                                                   |   Modular Scanner Core     |  |
-|                                                   |  * Recon Module (Telemetry)|  |
-|                                                   |  * Reverse Engineer (PE)   |  |
-|                                                   |  * Kernel Access Hooks     |  |
-|                                                   |  * Approval Action System  |  |
-|                                                   +----------------------------+  |
-+-----------------------------------------------------------------------------------+
-```
+| Component | Version in code | What it is |
+|---|---|---|
+| `kjagu_core.py` | 3.1 | Standalone CLI scanner + interactive shell (main entry point) |
+| `extension/` + `bridge/` + `scanner/` | 4.0 prototype | Browser extension, native-messaging bridge, modular scanner |
+| `kjagu_linux.py` | 1.0 | Read-only Linux rootkit-indicator checks |
+| `kjagu_kmod.c` | — | Placeholder driver template (see below; do not build/load) |
 
----
+## What actually works today
 
-## Key Capabilities
+### Implemented
 
-- **Zero Paid API Requirement:** No OpenAI, Anthropic, or DeepSeek API subscription required. Use local standalone heuristics or free browser chat bridges.
-- **Claude-Style Terminal UI:** Modern terminal interface featuring ANSI palettes, box drawing, real-time stage progression indicators (`●`, `✔`, `▲`), and structured threat incident cards.
-- **Browser Shield Extension (v4.0 Prototype):** Manifest V3 extension for Chrome, Brave, and Edge with an in-browser HUD on `chat.deepseek.com` and `kimi.moonshot.cn` for zero-cost AI triage.
-- **Chrome Native Messaging Bridge:** 32-bit length-prefixed JSON protocol over stdin/stdout connecting browser security controls to the local Python engine.
-- **Multi-Vector Telemetry:** Concurrent auditing of processes, unbacked memory regions (`PAGE_EXECUTE_READWRITE`), network sockets, browser extensions, registry hooks, and startup artifacts.
-- **Static PE Reverse Engineering:** Automated entropy calculation, PE header parsing, import table extraction, and packer detection (`scanner/reverse_engineer.py`).
-- **Safe Isolation & Quarantine Vault:** Isolated file containment with AES-256-GCM metadata tracking and full rollback capability. Files are never irreversibly deleted without administrator intent.
-- **Hardware-Bound Cookie Vault:** Transparent AES-256-GCM encryption of Chromium and Gecko credential databases keyed to hardware identifiers (CPU, BIOS, and disk serials).
+- **CLI scan** (`kjagu_core.py --scan` / `--quick`): process, network, registry
+  Run/RunOnce, startup-folder, browser-extension, service, and loaded-DLL
+  collection (fullest on Windows; reduced elsewhere), heuristic correlation
+  with MITRE technique tags, and a JSON report.
+- **Dry-run default** with `--aggressive`/`--kill` as the explicit opt-in for
+  termination/quarantine, and `--dry-run` to force report-only.
+- **Quarantine vault** with list/restore. Note: quarantined files are
+  XOR-scrambled so they cannot run by accident — that is obfuscation, **not
+  encryption**.
+- **Static PE analysis** (`scanner/reverse_engineer.py`): hashes, entropy,
+  import/string extraction, and a heuristic risk score. It never executes the
+  analysed file.
+- **Browser extension + native-messaging bridge** (prototype): popup/HUD,
+  scan start, policy acceptance, and an approval queue — destructive actions
+  from the bridge wait for explicit user approval.
+- **Linux checks** (`kjagu_linux.py`): read-only indicators such as suspicious
+  module names, `LD_PRELOAD`, kprobe entries, and `/proc` vs `ps` mismatches.
+  These are noisy heuristics (process lists race), not verdicts.
 
----
+### Experimental — read before use
+
+- **Cookie vault** (`kjagu_core.py --vault`): encrypts Chromium/Firefox cookie
+  databases with AES-256-GCM and then **deletes the originals**. The key is
+  wrapped with a value derived from machine/user identifiers, which is
+  obfuscation-grade binding, not a passphrase. There is currently **no
+  built-in restore/decrypt command**. Back up your browser profile and test
+  on a throwaway profile first. The bridge's `encrypt_cookies` command is
+  deliberately disabled because its old implementation could not store its
+  key and would have destroyed the originals.
+- **"Kernel" scanning** (`scanner/kernel_access.py`) is user-mode heuristics
+  (driver listing, module/DLL checks) gated behind policy acceptance and
+  admin rights. It does not load a driver and cannot see true kernel hooks.
+- **`kjagu_kmod.c` is a placeholder template** with stub functions. It is not
+  a working or signed driver. Do not build or load it.
+
+### Not implemented (despite older README claims)
+
+- No real AI analysis: recommendations are local heuristic text. The
+  extension injects a HUD into DeepSeek/Kimi chat pages but does not send
+  evidence to those chats or read their replies.
+- No AES-encrypted quarantine (see XOR note above), no signed releases, and
+  no automatic remediation you should trust unattended.
 
 ## Quickstart
 
-### Option 1: Standalone CLI (Recommended for Fast Triage)
-
-Single-click launcher for Windows:
-
-```cmd
-start.bat
-```
-
-For Linux / WSL:
+Requires Python 3.10+.
 
 ```bash
-chmod +x start.sh
-./start.sh
-```
-
-Or run directly with Python:
-
-```bash
+git clone https://github.com/demonala/Kjagu-Development-State.git
+cd Kjagu-Development-State
 pip install -r requirements.txt
-python kjagu_core.py
+
+python kjagu_core.py --help     # works even before dependencies are installed
+python kjagu_core.py --quick    # report-only quick scan
+python kjagu_core.py --scan     # report-only deep scan
+python kjagu_core.py            # interactive shell (/scan, /quick, /status, /help)
 ```
 
-#### Interactive Terminal Commands
+Windows: `start.bat` does the dependency check and launches the CLI.
+Linux/WSL: `./start.sh` (the full collector set is Windows-oriented; use
+`python kjagu_linux.py` for the Linux indicator checks).
 
-```
-kjagu ❯ /help
+### CLI flags
 
-  Commands:
-    /scan         Run deep endpoint threat audit
-    /quick        Run quick scan (processes & memory only)
-    /vault        Encrypt browser cookie stores (AES-256-GCM)
-    /quarantine   List quarantined files and restore options
-    /restore <id> Restore quarantined artifact by ID
-    /status       Show system telemetry and engine status
-    /help         Display this help message
-    /exit         Exit Kjagu
-```
+| Flag | Effect |
+|---|---|
+| `--scan` | Deep scan, report-only unless `--aggressive` is also given |
+| `--quick` | Processes/network/memory only |
+| `--dry-run` | Force report-only (this is already the default) |
+| `--aggressive`, `--kill` | Allow termination/quarantine of verified findings |
+| `--vault` | Encrypt + delete browser cookie databases (experimental, see above) |
+| `--quarantine-list` | List quarantined files |
+| `--restore <ID>` | Restore a quarantined file |
+| `--json <PATH>` | Write the JSON report to a custom path |
 
----
+### Browser extension (prototype, Windows)
 
-### Option 2: Browser Extension & Free AI Bridge
+1. Install dependencies (above), then run `run_bridge.bat`. It registers the
+   native-messaging host for Chrome/Brave/Edge/Chromium under your user
+   account and prints the extension folder path for your machine.
+2. Open `chrome://extensions` (or the Brave/Edge equivalent), enable
+   **Developer mode**, choose **Load unpacked**, and select this repo's
+   `extension/` folder.
+3. The extension ID is deterministic because `extension/manifest.json`
+   carries a public key; the bridge manifest's `allowed_origins` must match
+   the ID your browser shows. If you regenerate the key, update
+   `bridge/host_manifest.json` to match.
 
 <div align="center">
-  <img src="assets/kjagu_badge.gif" alt="KJAGU Cyber Badge" width="160" />
+  <img src="assets/kjagu_badge.gif" alt="KJAGU badge" width="160" />
 </div>
 
-The v4 prototype pairs a Chrome/Brave/Edge extension with the Python native bridge to provide free AI-assisted threat triage through web chat interfaces.
-
-#### Step 1: Install Native Messaging Host
-
-Run the bridge setup script as Administrator:
-
-```cmd
-run_bridge.bat
-```
-
-This automatically:
-1. Updates `bridge/host_manifest.json` with your local installation path.
-2. Registers `com.kjagu.ridit` in the Windows Registry for Google Chrome, Brave Browser, Microsoft Edge, and Chromium.
-3. Prepares the desktop report destination (`%USERPROFILE%\Desktop\KjaguReports`).
-
-#### Step 2: Load the Extension
-
-1. Open your browser (**Chrome**, **Brave**, or **Edge**).
-2. Navigate to extensions management:
-   - Chrome: `chrome://extensions`
-   - Brave: `brave://extensions`
-   - Edge: `edge://extensions`
-3. Turn on **Developer mode** (toggle in the top-right corner).
-4. Click **Load unpacked**.
-5. Select the `extension/` folder inside this repository:
-   ```
-   C:\Users\USER\kjagu\extension
-   ```
-6. The extension with ID `afedgicomnmflgadegkmlemcipmpebce` will appear in your toolbar.
-
-#### Step 3: Launch Free AI Web Chat
-
-1. Open [chat.deepseek.com](https://chat.deepseek.com) or [kimi.moonshot.cn](https://kimi.moonshot.cn).
-2. The **KJAGU // AI SHIELD** floating panel will appear on the page.
-3. Click **START AI SCAN** or use the extension toolbar popup.
-4. Review threat cards, reverse engineering reports, and approve or dismiss neutralization actions directly inside your browser window.
-
----
-
-## Directory Structure
+## Repository layout
 
 ```
-kjagu/
-├── kjagu_core.py              # v3.1 Standalone Claude-Style CLI Engine
-├── start.bat                  # One-click Windows CLI launcher
-├── start.sh                   # Linux / WSL CLI launcher
-├── run_bridge.bat             # One-click Windows Bridge & Extension installer
-├── requirements.txt           # Python dependencies (psutil, cryptography, pywin32)
-├── README.md                  # Complete architectural documentation
-├── extension/                 # Manifest V3 Browser Extension
-│   ├── manifest.json          # Extension manifest with deterministic RSA public key
-│   ├── background.js          # Service worker managing Native Messaging port
-│   ├── content_script.js      # HUD injected into DeepSeek and Kimi chat
-│   ├── popup.html             # Toolbar popup interface
-│   ├── popup.js               # Popup event handler and status polling
-│   ├── popup.css              # Cyberpunk dark theme stylesheet
-│   └── icons/                 # Shield icons (16x16, 48x48, 128x128)
-├── bridge/                    # Native Messaging Host
-│   ├── host_manifest.json     # Chrome native host manifest
-│   ├── install_host.bat       # Multi-browser Windows registry installer
-│   ├── kjagu_bridge.bat       # Win32 batch launcher for Chrome CreateProcess
-│   └── kjagu_bridge.py        # 32-bit length-prefixed stdin/stdout IPC conduit
-└── scanner/                   # Modular v4 Scanning Core
-    ├── __init__.py            # Package export
-    ├── kjagu_engine.py        # Central orchestrator
-    ├── recon_module.py        # Process, memory, network & persistence collector
-    ├── reverse_engineer.py    # PE parser, entropy calculator & string extractor
-    ├── kernel_access.py       # Driver signature verification & privilege checks
-    ├── approval_system.py     # Interactive action gating (terminate / isolate)
-    ├── policy_manager.py      # Action authorization policies
-    └── report_generator.py    # JSON forensic report compiler
+Kjagu-Development-State/
+├── kjagu_core.py            # CLI scanner + interactive shell (v3.1)
+├── kjagu_linux.py           # Linux read-only indicator checks (v1.0)
+├── kjagu_kmod.c             # Placeholder driver template — do not load
+├── start.bat / start.sh     # Launchers with dependency checks
+├── run_bridge.bat           # Registers native host, prints extension steps
+├── requirements.txt         # psutil, cryptography (+ pywin32/wmi on Windows)
+├── assets/                  # Shield/badge artwork used above
+├── extension/               # Manifest V3 extension (popup, HUD, background)
+├── bridge/                  # Native-messaging host (Python + launcher + manifest)
+└── scanner/                 # Modular scanner used by the bridge
+    ├── kjagu_engine.py      # Orchestration + approval requests
+    ├── recon_module.py      # Telemetry collection
+    ├── reverse_engineer.py  # Static PE analysis
+    ├── kernel_access.py     # User-mode driver/module heuristics (gated)
+    ├── approval_system.py   # Approval queue for destructive actions
+    ├── policy_manager.py    # Policy acceptance record
+    └── report_generator.py  # JSON report writer
 ```
 
----
+## Suggestions / roadmap
 
-## CLI Flags Reference
+Concrete next steps, roughly in order of value:
 
-For headless execution in scripts, scheduled tasks, or incident response workflows:
+1. **Keep dry-run the default everywhere** (done for the CLI) and add the same
+   explicit opt-in language to the extension's destructive buttons.
+2. **False-positive allowlist**: a user-editable allowlist (path/hash/signer)
+   consulted before any finding is shown as a threat, seeded with the
+   known-good patterns already in the verifier.
+3. **Tests + CI**: unit tests for the quarantine round-trip, PE parser,
+   bridge framing, and heuristic rules; CI already runs syntax/JSON checks
+   on every push (`.github/workflows/ci.yml`) — extend it to run the tests.
+4. **Cookie-vault restore path** before promoting `--vault`: a tested
+   decrypt/restore command, a real user passphrase option, and never deleting
+   originals until the vault copy verifies.
+5. **Optional free-AI triage via OpenRouter**: instead of scraping web-chat
+   pages, add an opt-in mode that sends a redacted evidence summary to a
+   free model through one OpenRouter key (`openrouter/free` router,
+   `OPENROUTER_API_KEY` from the environment, never committed). Keep local
+   heuristics as the default and make the data-sharing explicit.
+6. **Signed, versioned releases**: one version number across components,
+   tagged releases with checksums, and eventually code-signing — security
+   tools that ask for admin rights need provenance.
+7. **Drop or finish the kernel story**: either remove `kjagu_kmod.c` or
+   replace the placeholder with a properly reviewed, signed driver design.
+   A stub driver in a security repo invites misuse and false confidence.
 
-| Flag | Description |
-|------|-------------|
-| `--scan` | Execute a complete multi-vector endpoint threat audit. |
-| `--quick` | Rapid triage scanning active processes and memory allocations only. |
-| `--aggressive`, `--kill` | Automatically neutralize and quarantine verified threats without prompts. |
-| `--vault` | Lock and encrypt Chromium and Gecko cookie databases with hardware keys. |
-| `--quarantine-list` | Display all currently quarantined files, hashes, and isolation timestamps. |
-| `--restore <ID>` | Revert and restore a quarantined artifact back to its original path. |
-| `--json <PATH>` | Output machine-readable JSON forensic telemetry to a designated file path. |
-| `-h`, `--help` | Display command usage and option reference. |
+## Responsible use
 
----
+Use Kjagu only on systems you own or are authorised to audit. Findings are
+heuristics: verify before acting, especially before `--aggressive`, quarantine
+restore, or anything involving drivers. If you find a real infection, isolate
+the machine and follow proper incident-response process — this tool is a
+triage aid, not a cleanup guarantee.
 
-## Responsible Security Disclaimer
+## Author
 
-Kjagu is developed for defensive research, system auditing, and incident response. It is designed to assist administrators and security researchers in identifying indicators of compromise (IoCs).
+Developed by **demonala** // **Hendry** — Absolute Immortal Inc.
 
-While the correlation engine incorporates aggressive heuristic detection, defensive tools may produce false positives on game anti-cheat software, kernel debugging tools, or enterprise EDR agents. Always verify incident cards before executing aggressive file isolation.
-
----
-
-## Author & Research
-
-Developed by **demonala** // **Hendry**  
-Chief Architect & Security Researcher  
-**Absolute Immortal Inc.**
+Licensed under the [MIT License](LICENSE).
