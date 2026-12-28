@@ -1,5 +1,11 @@
 // KJAGU Popup Script
 
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const btnStart = document.getElementById('btn-start');
   const btnCookies = document.getElementById('btn-cookies');
@@ -102,13 +108,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const div = document.createElement('div');
         div.className = 'approval-item';
         div.innerHTML = `
-          <div class="risk-${appr.risk_level}">[${appr.risk_level}] ${appr.action_type}</div>
-          <div class="appr-desc">${appr.description}</div>
-          <div class="appr-target">${appr.target}</div>
-          <div class="appr-ai">AI: ${appr.ai_recommendation.substring(0, 80)}...</div>
+          <div class="risk-${escapeHtml(appr.risk_level)}">[${escapeHtml(appr.risk_level)}] ${escapeHtml(appr.action_type)}</div>
+          <div class="appr-desc">${escapeHtml(appr.description)}</div>
+          <div class="appr-target">${escapeHtml(appr.target)}</div>
+          <div class="appr-ai">AI: ${escapeHtml((appr.ai_recommendation || '').substring(0, 80))}...</div>
           <div class="appr-buttons">
-            <button class="appr-destroy" data-id="${appr.action_id}">DESTROY</button>
-            <button class="appr-ignore" data-id="${appr.action_id}">IGNORE</button>
+            <button class="appr-destroy" data-id="${escapeHtml(appr.action_id)}">DESTROY</button>
+            <button class="appr-ignore" data-id="${escapeHtml(appr.action_id)}">IGNORE</button>
           </div>
         `;
         approvalsList.appendChild(div);
